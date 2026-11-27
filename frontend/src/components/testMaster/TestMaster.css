@@ -21,6 +21,12 @@
   min-width: 0;
 }
 
+.detail-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
 .detail-title {
   font-size: 22px;
   font-weight: 600;
@@ -525,6 +531,18 @@
 }
 
 @media (max-width: 640px) {
+  .detail-head {
+    flex-wrap: wrap;
+  }
+
+  .detail-actions {
+    width: 100%;
+  }
+
+  .detail-actions .btn {
+    flex: 1;
+  }
+
   .summary-metric {
     padding: 12px;
   }

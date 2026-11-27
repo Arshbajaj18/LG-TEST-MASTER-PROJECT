@@ -40,6 +40,7 @@ export const ArrowLeftIcon = icon(['M19 12H5', 'm12 19-7-7 7-7'])
 export const ChevronRightIcon = icon(['m9 18 6-6-6-6'])
 export const ChevronLeftIcon = icon(['m15 18-6-6 6-6'])
 export const UploadIcon = icon(['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm17 8-5-5-5 5', 'M12 3v12'])
+export const DownloadIcon = icon(['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3'])
 export const FileSpreadsheetIcon = icon([
   'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z',
   'M14 2v6h6',

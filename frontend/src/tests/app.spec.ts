@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Download, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as XLSX from 'xlsx'
 import { categoryDoc, categoryDocs, closeTestDb, DEFAULT_CATEGORIES, resetCollection, testCollection } from './fixtures/testDb.ts'
@@ -25,6 +26,14 @@ function workbookFile(name: string, rows: unknown[][]) {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Sheet1')
   const data = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
   return { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(data) }
+}
+
+/** Reads a downloaded workbook back as its sheet name and rows (header row first). */
+async function readDownload(download: Download) {
+  const workbook = XLSX.read(readFileSync(await download.path()), { type: 'buffer' })
+  const sheetName = workbook.SheetNames[0]
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, defval: '' })
+  return { sheetName, rows }
 }
 
 /** Opens the app; there is no sign-in, so it lands straight on the categories. */
@@ -344,6 +353,69 @@ test('extra columns survive a round trip, even with "." or "$" in the header', a
   await expect(drawer).toContainText('No.')
   await expect(drawer).toContainText('$ Cost')
   await expect(drawer).toContainText('120')
+  await page.keyboard.press('Escape')
+
+  // Exporting puts every value back under the column it came from, extras included
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export Excel' }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe('extras.xlsx')
+  const exported = await readDownload(download)
+  expect(exported.rows).toEqual([
+    ['No.', 'Part Name', 'Test Name', 'Specification', 'Judgement criteria', 'Sample quantity', '$ Cost'],
+    ['1', 'Door', 'Door check', 'Visual', 'No defects', 2, '120'],
+  ])
+})
+
+test('an uploaded test master exports back to Excel from its page and its card', async ({ page }) => {
+  const errors = collectConsoleErrors(page)
+  await openApp(page)
+
+  // No master yet: nothing to export
+  await page.getByRole('button', { name: `Actions for ${WASHING_MACHINE.name}` }).click()
+  await expect(page.getByRole('menuitem', { name: 'Export Excel' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('link', { name: WASHING_MACHINE.name, exact: true }).click()
+  await page.getByTestId('file-input').setInputFiles(WM_EXCEL)
+  await page.getByRole('dialog', { name: 'Review test master' }).getByRole('button', { name: 'Save 94 tests' }).click()
+  await expect(page.getByTestId('test-row')).toHaveCount(94)
+  await page.screenshot({ path: `${SHOTS}15-export-button.png` })
+
+  // --- From the category page: same headers, sheet and rows as stored
+  const [fromPage] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export Excel' }).click(),
+  ])
+  expect(fromPage.suggestedFilename()).toBe('WM Test master (1).xlsx')
+  const exported = await readDownload(fromPage)
+  const stored = (await testCollection.findOne({ _id: WASHING_MACHINE.id }))!.testMaster!
+  expect(exported.sheetName).toBe('WM Test Master')
+  expect(exported.rows[0]).toEqual(['Part Name', 'Test Name', 'Spcification', 'Condition/Judgement creteria', 'Sample quantity'])
+  expect(exported.rows).toHaveLength(1 + 94)
+  expect(exported.rows.slice(1)).toEqual(
+    stored.items.map((i) => [i.partName, i.testName, i.specification, i.criteria, i.sampleQuantity ?? '']),
+  )
+  expect(exported.rows[1]).toEqual([
+    'Applicable component / material as specified in the standard',
+    'A-01 – Structure exterior check',
+    expect.any(String),
+    expect.any(String),
+    3,
+  ])
+
+  // --- From the card's menu: the same file
+  await page.getByRole('link', { name: 'Back to categories' }).click()
+  await page.getByRole('button', { name: `Actions for ${WASHING_MACHINE.name}` }).click()
+  const [fromCard] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: 'Export Excel' }).click(),
+  ])
+  expect(fromCard.suggestedFilename()).toBe('WM Test master (1).xlsx')
+  expect((await readDownload(fromCard)).rows).toEqual(exported.rows)
+
+  expect(errors).toEqual([])
 })
 
 test('phone-width layout has no horizontal scroll', async ({ page }) => {

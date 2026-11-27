@@ -4,7 +4,7 @@ import { getCategory, getTestMaster, saveTestMaster } from '../../services/testM
 import { useAsync } from '../../hooks/useAsync'
 import { errorMessage, plural } from '../../utils/format'
 import { AppShell } from '../layout/AppShell'
-import { AlertTriangleIcon, ArrowLeftIcon, RefreshIcon, UploadIcon } from '../ui/Icons'
+import { AlertTriangleIcon, ArrowLeftIcon, DownloadIcon, RefreshIcon, UploadIcon } from '../ui/Icons'
 import { useToast } from '../ui/toastContext'
 import { TestMasterView } from './TestMasterView'
 import { UploadDropzone } from './UploadDropzone'
@@ -20,6 +20,7 @@ export function CategoryDetailPage({ categoryId }: { categoryId: string }) {
   const [parsingFile, setParsingFile] = useState<string | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
   const [preview, setPreview] = useState<ParsedTestMaster[] | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const fetchPage = useCallback(async () => {
     const [category, master] = await Promise.all([getCategory(categoryId), getTestMaster(categoryId)])
@@ -94,6 +95,20 @@ export function CategoryDetailPage({ categoryId }: { categoryId: string }) {
     }
   }
 
+  const handleExport = async () => {
+    if (!master) return
+    setExporting(true)
+    try {
+      // Loaded on demand, like the parser: the spreadsheet library is most of the bundle.
+      const { downloadTestMaster } = await import('../../services/excelExport')
+      downloadTestMaster(master)
+    } catch (err) {
+      toast.show(`Couldn't export the Excel: ${errorMessage(err)}`, 'error')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const pickFile = () => fileInputRef.current?.click()
 
   return (
@@ -150,10 +165,16 @@ export function CategoryDetailPage({ categoryId }: { categoryId: string }) {
               {category.description && <p className="detail-desc">{category.description}</p>}
             </div>
             {master && (
-              <button type="button" className="btn btn-secondary" onClick={pickFile} disabled={!!parsingFile}>
-                {parsingFile ? <span className="spinner" /> : <UploadIcon size={16} />}
-                {parsingFile ? 'Reading…' : 'Replace Excel'}
-              </button>
+              <div className="detail-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => void handleExport()} disabled={exporting}>
+                  {exporting ? <span className="spinner" /> : <DownloadIcon size={16} />}
+                  Export Excel
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={pickFile} disabled={!!parsingFile}>
+                  {parsingFile ? <span className="spinner" /> : <UploadIcon size={16} />}
+                  {parsingFile ? 'Reading…' : 'Replace Excel'}
+                </button>
+              </div>
             )}
           </div>
 

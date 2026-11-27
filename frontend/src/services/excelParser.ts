@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { ParsedTestMaster, TestItem } from '../types'
 
-type Field = 'testName' | 'sampleQuantity' | 'criteria' | 'specification' | 'partName'
+export type Field = 'testName' | 'sampleQuantity' | 'criteria' | 'specification' | 'partName'
 
 /**
  * Header matchers run against lowercase letters-only header text, in this order.
@@ -51,22 +51,32 @@ interface HeaderMatch {
   labels: string[]
 }
 
+/**
+ * Maps each header cell to the field it holds, left to right, each field used once.
+ * The exporter reuses this on the stored headers, so a re-export puts every value back
+ * under the column it was read from.
+ */
+export function matchColumns(headers: unknown[]): Map<number, Field> {
+  const columns = new Map<number, Field>()
+  const used = new Set<Field>()
+  headers.forEach((cell, col) => {
+    const h = normalizeHeader(cell)
+    if (!h) return
+    const hit = FIELD_MATCHERS.find(([field, re]) => !used.has(field) && re.test(h))
+    if (hit) {
+      columns.set(col, hit[0])
+      used.add(hit[0])
+    }
+  })
+  return columns
+}
+
 function findHeader(rows: unknown[][]): HeaderMatch | null {
   let best: HeaderMatch | null = null
   for (let i = 0; i < Math.min(rows.length, HEADER_SCAN_ROWS); i++) {
     const row = rows[i] ?? []
-    const columns = new Map<number, Field>()
-    const used = new Set<Field>()
-    row.forEach((cell, col) => {
-      const h = normalizeHeader(cell)
-      if (!h) return
-      const hit = FIELD_MATCHERS.find(([field, re]) => !used.has(field) && re.test(h))
-      if (hit) {
-        columns.set(col, hit[0])
-        used.add(hit[0])
-      }
-    })
-    if (!used.has('testName')) continue
+    const columns = matchColumns(row)
+    if (![...columns.values()].includes('testName')) continue
     if (!best || columns.size > best.columns.size) {
       best = { rowIndex: i, columns, labels: row.map((c) => cleanInline(c)) }
     }

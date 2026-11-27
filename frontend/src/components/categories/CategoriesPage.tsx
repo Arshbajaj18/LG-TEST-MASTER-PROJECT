@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { CategorySummary } from '../../types'
-import { createCategory, deleteCategory, listCategorySummaries, updateCategory } from '../../services/testMasterStore'
+import {
+  createCategory,
+  deleteCategory,
+  getTestMaster,
+  listCategorySummaries,
+  updateCategory,
+} from '../../services/testMasterStore'
 import { useAsync } from '../../hooks/useAsync'
 import { errorMessage, plural } from '../../utils/format'
 import { AppShell } from '../layout/AppShell'
@@ -42,6 +48,23 @@ export function CategoriesPage() {
     }
     await refreshQuietly()
     setEditing(null)
+  }
+
+  const handleExport = async (category: CategorySummary) => {
+    try {
+      // Loaded on demand: the spreadsheet library is most of the bundle.
+      const [master, { downloadTestMaster }] = await Promise.all([
+        getTestMaster(category.id),
+        import('../../services/excelExport'),
+      ])
+      if (!master) {
+        toast.show(`${category.name} has no test master to export.`, 'error')
+        return
+      }
+      downloadTestMaster(master)
+    } catch (err) {
+      toast.show(`Couldn't export the Excel: ${errorMessage(err)}`, 'error')
+    }
   }
 
   const handleDelete = async () => {
@@ -120,6 +143,7 @@ export function CategoriesPage() {
                 category={category}
                 onEdit={() => setEditing({ mode: 'edit', category })}
                 onDelete={() => setDeleting(category)}
+                onExport={() => void handleExport(category)}
               />
             ))}
           </div>

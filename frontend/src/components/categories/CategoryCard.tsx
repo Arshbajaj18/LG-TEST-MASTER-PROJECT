@@ -2,15 +2,16 @@ import type { CategorySummary } from '../../types'
 import { categoryHref } from '../../hooks/useHashRoute'
 import { formatDateTime } from '../../utils/format'
 import { KebabMenu } from '../ui/Menu'
-import { ClipboardListIcon, PencilIcon, TrashIcon } from '../ui/Icons'
+import { ClipboardListIcon, DownloadIcon, PencilIcon, TrashIcon } from '../ui/Icons'
 
 interface CategoryCardProps {
   category: CategorySummary
   onEdit: () => void
   onDelete: () => void
+  onExport: () => void
 }
 
-export function CategoryCard({ category, onEdit, onDelete }: CategoryCardProps) {
+export function CategoryCard({ category, onEdit, onDelete, onExport }: CategoryCardProps) {
   return (
     <article className="category-card" data-testid="category-card">
       <div className="category-card-top">
@@ -28,6 +29,10 @@ export function CategoryCard({ category, onEdit, onDelete }: CategoryCardProps) 
           <KebabMenu
             label={`Actions for ${category.name}`}
             items={[
+              // Only a category with an uploaded master has anything to export.
+              ...(category.testCount === null
+                ? []
+                : [{ label: 'Export Excel', icon: <DownloadIcon size={16} />, onSelect: onExport }]),
               { label: 'Edit', icon: <PencilIcon size={16} />, onSelect: onEdit },
               // Default categories must always exist, so they offer no Delete.
               ...(category.isDefault
